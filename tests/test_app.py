@@ -149,6 +149,7 @@ class TestZwolOrdersApp(unittest.TestCase):
     def test_date_formatting(self):
         formatted = format_dutch_date("31-10-2026")
         self.assertTrue(formatted.endswith("okt"))
+        self.assertEqual(format_dutch_date("02-12-2026"), "Wo 2 dec")
         week_label = get_week_label(2026, 44)
         self.assertTrue(len(week_label) > 0)
         # Test 2-part and 3-part conversion
@@ -157,6 +158,21 @@ class TestZwolOrdersApp(unittest.TestCase):
         week, year = silvasoft_client._parse_week_and_year("04-11-2026")
         self.assertEqual(week, 45)
         self.assertEqual(year, 2026)
+        week49, year2026 = silvasoft_client._parse_week_and_year("02-12-2026")
+        self.assertEqual(week49, 49)
+        self.assertEqual(year2026, 2026)
+
+    def test_extract_date_from_reference(self):
+        self.assertEqual(silvasoft_client._extract_date_from_reference("Levering 02-12-2026"), "02-12-2026")
+        self.assertEqual(silvasoft_client._extract_date_from_reference("Levering 2-12-2026"), "02-12-2026")
+        self.assertEqual(silvasoft_client._extract_date_from_reference("Levering: 02-12-2026"), "02-12-2026")
+        self.assertEqual(silvasoft_client._extract_date_from_reference("Levering 02/12/2026"), "02-12-2026")
+        self.assertEqual(silvasoft_client._extract_date_from_reference("02-12-2026"), "02-12-2026")
+        self.assertEqual(silvasoft_client._extract_date_from_reference("Levering 18-11-2026"), "18-11-2026")
+        self.assertIsNone(silvasoft_client._extract_date_from_reference("2026625"))
+        self.assertIsNone(silvasoft_client._extract_date_from_reference("15 HV 10"))
+        self.assertIsNone(silvasoft_client._extract_date_from_reference(""))
+        self.assertIsNone(silvasoft_client._extract_date_from_reference(None))
 
     def test_api_create_order_validation(self):
         # Missing customer name

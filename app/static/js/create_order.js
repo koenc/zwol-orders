@@ -13,8 +13,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // Luister of de gebruiker handmatig de referentie aanpast
   const refInput = document.getElementById("reference");
   if (refInput) {
-    refInput.addEventListener("input", () => {
+    refInput.addEventListener("input", (e) => {
       manualReferenceEdited = true;
+      const extractedIso = extractDateFromReference(e.target.value);
+      if (extractedIso) {
+        const deliveryDateInput = document.getElementById("delivery-date");
+        if (deliveryDateInput && deliveryDateInput.value !== extractedIso) {
+          deliveryDateInput.value = extractedIso;
+        }
+      }
     });
   }
 
@@ -55,9 +62,29 @@ function initDateDefaults() {
 }
 
 function handleDeliveryDateChange(isoDate) {
-  if (!manualReferenceEdited) {
-    updateReferenceFromDate(isoDate);
+  updateReferenceFromDate(isoDate);
+}
+
+function extractDateFromReference(text) {
+  if (!text) return null;
+  const m = text.match(/(?:levering|leverdatum|aflevering|leveren)?\s*[:\-]?\s*(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?/i);
+  if (m) {
+    const hasPrefix = /(?:levering|leverdatum|aflevering|leveren)/i.test(text);
+    const d = parseInt(m[1], 10);
+    const mth = parseInt(m[2], 10);
+    let y = m[3] ? parseInt(m[3], 10) : new Date().getFullYear();
+    if (m[3] && m[3].length === 2) {
+      y = 2000 + y;
+    }
+    if (d >= 1 && d <= 31 && mth >= 1 && mth <= 12 && y >= 2000 && y <= 2100) {
+      if (hasPrefix || /^\s*(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?\s*$/.test(text.trim())) {
+        const dd = String(d).padStart(2, "0");
+        const mm = String(mth).padStart(2, "0");
+        return `${y}-${mm}-${dd}`;
+      }
+    }
   }
+  return null;
 }
 
 function updateReferenceFromDate(isoDate) {
@@ -305,8 +332,18 @@ function submitNewOrder(e) {
   const customerNumber = document.getElementById("selected-customer-number").value;
   const customerName = document.getElementById("selected-customer-name").value || document.getElementById("customer-search").value.trim();
   const orderDate = document.getElementById("order-date").value;
-  const deliveryDate = document.getElementById("delivery-date").value;
+  let deliveryDate = document.getElementById("delivery-date").value;
   const reference = document.getElementById("reference").value.trim();
+
+  // Als er een geldige leverdatum in de referentie staat, zorg dat deze altijd leidend is
+  const refIso = extractDateFromReference(reference);
+  if (refIso && refIso !== deliveryDate) {
+    deliveryDate = refIso;
+    const deliveryDateInput = document.getElementById("delivery-date");
+    if (deliveryDateInput) {
+      deliveryDateInput.value = refIso;
+    }
+  }
 
   if (!customerName) {
     showToast("Vul a.u.b. een klant in.", "error");

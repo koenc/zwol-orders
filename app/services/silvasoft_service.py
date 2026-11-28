@@ -1,6 +1,7 @@
 import datetime
 import json
 import logging
+import re
 import time
 import urllib3
 import requests
@@ -377,12 +378,19 @@ class SilvasoftClient:
                 reference = (o.get("OrderReference") or "").strip()
                 order_lines = o.get("Order_Orderline") or []
 
-                # Bepaal leverdatum
-                delivery_date = ""
-                for line in order_lines:
-                    if line.get("DeliveryDate"):
-                        delivery_date = line.get("DeliveryDate").strip()
-                        break
+                # Bepaal leverdatum:
+                # 1. Kijk eerst of in de orderreferentie expliciet een leverdatum staat (bijv. "Levering 02-12-2026").
+                #    In Silvasoft wordt bij verplaatsing vaak de referentie/header bijgewerkt, maar niet de orderregels.
+                delivery_date = self._extract_date_from_reference(reference)
+
+                # 2. Indien niet in referentie, haal de datum uit de orderregels
+                if not delivery_date:
+                    for line in order_lines:
+                        if line.get("DeliveryDate"):
+                            delivery_date = line.get("DeliveryDate").strip()
+                            break
+
+                # 3. Fallback naar orderdatum
                 if not delivery_date:
                     delivery_date = order_date
 
@@ -493,6 +501,15 @@ class SilvasoftClient:
         # Converteer datums naar DD-MM-YYYY voor Silvasoft
         nl_order_date = self._format_nl_date(order_date)
         nl_delivery_date = self._format_nl_date(delivery_date)
+
+        # Als de referentie een expliciete leverdatum bevat, zorg dat deze leidend is en overeenkomt
+        ref_date = self._extract_date_from_reference(reference)
+        if ref_date and ref_date != nl_delivery_date:
+            logger.info(f"Leverdatum aangepast conform datum in referentie: {nl_delivery_date} -> {ref_date}")
+            nl_delivery_date = ref_date
+
+        if not reference:
+            reference = f"Levering {nl_delivery_date}"
 
         order_lines = []
         for item in items:
@@ -658,6 +675,35 @@ class SilvasoftClient:
     # --------------------------------------------------------------------------
     # Helpers
     # --------------------------------------------------------------------------
+    def _extract_date_from_reference(self, reference: str) -> str | None:
+        """
+        Extraheert een datum uit het referentieveld (bijv. 'Levering 02-12-2026', 'Leverdatum: 2-12-2026', '02-12-2026').
+        Geeft een datumstring in DD-MM-YYYY formaat terug, of None als er geen geldige datum in staat.
+        """
+        if not reference:
+            return None
+        ref = str(reference).strip()
+        m = re.search(r'(?:levering|leverdatum|aflevering|leveren)?\s*[:\-]?\s*(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?', ref, re.IGNORECASE)
+        if m:
+            has_prefix = bool(re.search(r'(?:levering|leverdatum|aflevering|leveren)', ref, re.IGNORECASE))
+            try:
+                d = int(m.group(1))
+                mth = int(m.group(2))
+                raw_y = m.group(3)
+                if raw_y:
+                    y = int(raw_y)
+                    if len(str(raw_y)) == 2:
+                        y = 2000 + y
+                else:
+                    y = datetime.date.today().year
+
+                if 1 <= d <= 31 and 1 <= mth <= 12 and 2000 <= y <= 2100:
+                    if has_prefix or re.match(r'^\s*(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?\s*$', ref):
+                        return f"{d:02d}-{mth:02d}-{y}"
+            except Exception:
+                pass
+        return None
+
     def _format_nl_date(self, date_str: str) -> str:
         """Converteert YYYY-MM-DD, DD-MM-YYYY of DD-MM naar DD-MM-YYYY."""
         if not date_str:

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import json
 import datetime
 
@@ -181,6 +182,41 @@ class TestZwolOrdersApp(unittest.TestCase):
         # Missing items
         resp = self.client.post("/api/orders", json={"customer_name": "Test Klant", "items": []})
         self.assertEqual(resp.status_code, 400)
+
+    def test_create_order_sets_delivery_period(self):
+        self.assertEqual(silvasoft_client._calculate_delivery_period("01-12-2026", "02-12-2026"), 1)
+        self.assertEqual(silvasoft_client._calculate_delivery_period("01-12-2026", "08-12-2026"), 7)
+        self.assertEqual(silvasoft_client._calculate_delivery_period("02-12-2026", "01-12-2026"), 0)
+
+        captured = {}
+
+        def fake_request(method, endpoint, params=None, json_data=None):
+            captured["method"] = method
+            captured["endpoint"] = endpoint
+            captured["payload"] = json_data
+            return {"OrderNumber": "TEST_ORDER_PERIOD"}
+
+        with patch.object(silvasoft_client, "_request", side_effect=fake_request):
+            res = silvasoft_client.create_order(
+                customer_number="126",
+                customer_name="Slijterij De Westlandse Drankenboutique",
+                order_date="2026-12-01",
+                delivery_date="2026-12-02",
+                reference="Levering 02-12-2026",
+                items=[{"article_number": "12378", "quantity": 1, "name": "Afterbakkie 33cl 24 stuks", "short_name": "AB"}],
+            )
+
+        try:
+            self.assertTrue(res.get("success"))
+            self.assertEqual(captured["endpoint"], "addorder/")
+            self.assertEqual(captured["payload"]["OrderDate"], "01-12-2026")
+            self.assertEqual(captured["payload"]["DeliveryPeriod"], 1)
+            self.assertEqual(captured["payload"]["OrderReference"], "Levering 02-12-2026")
+            self.assertEqual(captured["payload"]["Order_Orderline"][0]["DeliveryDate"], "02-12-2026")
+        finally:
+            prefix = Config.DB_TABLE_PREFIX
+            with get_db() as db:
+                db.execute(f"DELETE FROM {prefix}orders WHERE order_number = 'TEST_ORDER_PERIOD'")
 
     def test_scheduler_lifecycle(self):
         from app.scheduler import start_background_scheduler, stop_background_scheduler

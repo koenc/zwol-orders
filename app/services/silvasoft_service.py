@@ -529,9 +529,12 @@ class SilvasoftClient:
         if not order_lines:
             raise ValueError("Er zijn geen geldige aantallen ingevuld.")
 
+        delivery_period = self._calculate_delivery_period(nl_order_date, nl_delivery_date)
+
         payload = {
             "CustomerName": customer_name,
             "OrderDate": nl_order_date,
+            "DeliveryPeriod": delivery_period,
             "OrderReference": reference,
             "OrderStatus": "Bevestigd",
             "Order_Orderline": order_lines
@@ -703,6 +706,15 @@ class SilvasoftClient:
             except Exception:
                 pass
         return None
+
+    def _calculate_delivery_period(self, nl_order_date: str, nl_delivery_date: str) -> int:
+        """Berekent de levertermijn in dagen tussen orderdatum en leverdatum (minimaal 0)."""
+        try:
+            d_ord = datetime.datetime.strptime(nl_order_date, "%d-%m-%Y").date()
+            d_del = datetime.datetime.strptime(nl_delivery_date, "%d-%m-%Y").date()
+            return max(0, (d_del - d_ord).days)
+        except Exception:
+            return 0
 
     def _format_nl_date(self, date_str: str) -> str:
         """Converteert YYYY-MM-DD, DD-MM-YYYY of DD-MM naar DD-MM-YYYY."""

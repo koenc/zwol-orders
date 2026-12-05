@@ -377,22 +377,15 @@ class SilvasoftClient:
                 order_date = (o.get("OrderDate") or "").strip()
                 reference = (o.get("OrderReference") or "").strip()
                 order_lines = o.get("Order_Orderline") or []
+                delivery_period = o.get("DeliveryPeriod")
 
-                # Bepaal leverdatum:
-                # 1. Kijk eerst of in de orderreferentie expliciet een leverdatum staat (bijv. "Levering 02-12-2026").
-                #    In Silvasoft wordt bij verplaatsing vaak de referentie/header bijgewerkt, maar niet de orderregels.
-                delivery_date = self._extract_date_from_reference(reference)
-
-                # 2. Indien niet in referentie, haal de datum uit de orderregels
-                if not delivery_date:
-                    for line in order_lines:
-                        if line.get("DeliveryDate"):
-                            delivery_date = line.get("DeliveryDate").strip()
-                            break
-
-                # 3. Fallback naar orderdatum
-                if not delivery_date:
-                    delivery_date = order_date
+                # Bepaal leverdatum via consensus tussen referentie, orderregels en DeliveryPeriod
+                delivery_date = self._resolve_delivery_date(
+                    order_date=order_date,
+                    reference=reference,
+                    order_lines=order_lines,
+                    delivery_period=delivery_period,
+                )
 
                 # Weeknummer en jaar berekenen
                 d_week, d_year = self._parse_week_and_year(delivery_date)
@@ -708,6 +701,38 @@ class SilvasoftClient:
             except Exception:
                 pass
         return None
+
+    def _resolve_delivery_date(self, order_date: str, reference: str, order_lines: list,
+                               delivery_period=None, today: datetime.date | None = None) -> str:
+        """
+        Bepaalt de juiste leverdatum uit de Silvasoft-orderdata door referentie,
+        orderregels en header DeliveryPeriod (vandaag + dagen) te combineren.
+        Als minimaal 2 van de 3 bronnen overeenkomen, wint die datum.
+        """
+        ref_date = self._extract_date_from_reference(reference)
+
+        line_date = None
+        for line in (order_lines or []):
+            if line.get("DeliveryDate"):
+                line_date = str(line.get("DeliveryDate")).strip()
+                break
+
+        dp_date = None
+        try:
+            if delivery_period is not None and int(delivery_period) > 0:
+                base_day = today or datetime.date.today()
+                dp_date = (base_day + datetime.timedelta(days=int(delivery_period))).strftime("%d-%m-%Y")
+        except (TypeError, ValueError):
+            dp_date = None
+
+        if line_date and dp_date and line_date == dp_date:
+            return line_date
+        if ref_date and dp_date and ref_date == dp_date:
+            return ref_date
+        if ref_date and line_date and ref_date == line_date:
+            return line_date
+
+        return ref_date or line_date or order_date
 
     def _calculate_delivery_period(self, nl_order_date: str, nl_delivery_date: str) -> int:
         """Berekent de levertermijn in dagen tussen orderdatum en leverdatum (minimaal 0)."""

@@ -175,6 +175,53 @@ class TestZwolOrdersApp(unittest.TestCase):
         self.assertIsNone(silvasoft_client._extract_date_from_reference(""))
         self.assertIsNone(silvasoft_client._extract_date_from_reference(None))
 
+    def test_resolve_delivery_date_consensus(self):
+        fixed_today = datetime.date(2026, 12, 5)
+        # Order 3114: Silvasoft DeliveryDate (regel & DeliveryPeriod=7 -> 12-12) aangepast, maar oude Ref nog 06-12
+        self.assertEqual(
+            silvasoft_client._resolve_delivery_date(
+                order_date="05-12-2026",
+                reference="Levering 06-12-2026",
+                order_lines=[{"DeliveryDate": "12-12-2026"}],
+                delivery_period=7,
+                today=fixed_today,
+            ),
+            "12-12-2026",
+        )
+        # Order 3099: Referentie & DeliveryPeriod bijgewerkt naar 09-12, maar oude regeldatum nog 05-12
+        self.assertEqual(
+            silvasoft_client._resolve_delivery_date(
+                order_date="04-12-2026",
+                reference="Levering 09-12-2026",
+                order_lines=[{"DeliveryDate": "05-12-2026"}],
+                delivery_period=4,
+                today=fixed_today,
+            ),
+            "09-12-2026",
+        )
+        # Order 3112: Leverdatum vandaag (05-12), Silvasoft clamped DeliveryPeriod=1 (06-12), maar Ref & regel zijn 05-12
+        self.assertEqual(
+            silvasoft_client._resolve_delivery_date(
+                order_date="04-12-2026",
+                reference="Levering 05-12-2026",
+                order_lines=[{"DeliveryDate": "05-12-2026"}],
+                delivery_period=1,
+                today=fixed_today,
+            ),
+            "05-12-2026",
+        )
+        # Reguliere order zonder datum in referentie
+        self.assertEqual(
+            silvasoft_client._resolve_delivery_date(
+                order_date="02-12-2026",
+                reference="22 PR 12",
+                order_lines=[{"DeliveryDate": "16-12-2026"}],
+                delivery_period=11,
+                today=fixed_today,
+            ),
+            "16-12-2026",
+        )
+
     def test_api_create_order_validation(self):
         # Missing customer name
         resp = self.client.post("/api/orders", json={"items": [{"article_number": "123", "quantity": 1}]})

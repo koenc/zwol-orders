@@ -334,6 +334,7 @@ function submitNewOrder(e) {
   const orderDate = document.getElementById("order-date").value;
   let deliveryDate = document.getElementById("delivery-date").value;
   const reference = document.getElementById("reference").value.trim();
+  const notes = (document.getElementById("notes")?.value || "").trim();
 
   // Als er een geldige leverdatum in de referentie staat, zorg dat deze altijd leidend is
   const refIso = extractDateFromReference(reference);
@@ -381,6 +382,7 @@ function submitNewOrder(e) {
     order_date: orderDate,
     delivery_date: deliveryDate,
     reference: reference,
+    notes: notes,
     items: items
   };
 
@@ -397,6 +399,18 @@ function submitNewOrder(e) {
   }
   document.getElementById("confirm-delivery-date").textContent = formattedDeliveryDate;
   document.getElementById("confirm-reference").textContent = reference || "-";
+
+  const confirmNotesRow = document.getElementById("confirm-notes-row");
+  const confirmNotesEl = document.getElementById("confirm-notes");
+  if (confirmNotesRow && confirmNotesEl) {
+    if (notes) {
+      confirmNotesEl.textContent = notes;
+      confirmNotesRow.style.display = "flex";
+    } else {
+      confirmNotesEl.textContent = "";
+      confirmNotesRow.style.display = "none";
+    }
+  }
 
   // Artikelenlijst en totaaltelling
   let totalColli = 0;

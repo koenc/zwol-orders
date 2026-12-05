@@ -66,6 +66,12 @@
       <div>Referentie: <strong id="modal-reference">-</strong></div>
     </div>
 
+    <!-- Optionele lokale opmerkingen -->
+    <div id="modal-notes-box" class="modal-notes-box" style="display: none;">
+      <div class="modal-notes-label">📝 Opmerkingen</div>
+      <div id="modal-notes" class="modal-notes-text"></div>
+    </div>
+
     <!-- Uitgebreide artikelen specificatie -->
     <div class="items-breakdown">
       <h3 style="font-size: 1.05rem; margin-bottom: 8px;">Bestelde Bieren & Artikelen</h3>
@@ -91,5 +97,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='js/board.js') }}"></script>
+<script src="{{ url_for('static', filename='js/board.js') }}?v=1.1.0"></script>
 {% endblock %}

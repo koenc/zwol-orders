@@ -64,6 +64,11 @@
       </div>
     </div>
 
+    <div class="form-group" style="margin-top: 2px;">
+      <label class="form-label" for="notes">Opmerkingen <span style="font-weight:400; color:var(--zwol-text-muted);">(optioneel, alleen lokaal)</span></label>
+      <textarea id="notes" class="form-control" rows="2" placeholder="Bijv. afleveren bij achterdeur, bellen bij aankomst..." style="resize: vertical;"></textarea>
+    </div>
+
     <!-- 3. Producten & Aantallen -->
     <div style="margin-top: 24px; margin-bottom: 24px;">
       <div class="section-title">
@@ -123,6 +128,12 @@
           <span>Referentie: <strong id="confirm-reference">-</strong></span>
         </div>
       </div>
+      <div class="contact-row" id="confirm-notes-row" style="display: none;">
+        <div class="contact-info" style="align-items: flex-start;">
+          <span>📝</span>
+          <span>Opmerkingen: <strong id="confirm-notes" style="white-space: pre-wrap;">-</strong></span>
+        </div>
+      </div>
     </div>
 
     <!-- Artikelenoverzicht -->
@@ -161,5 +172,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{{ url_for('static', filename='js/create_order.js') }}?v=1.1.0"></script>
+<script src="{{ url_for('static', filename='js/create_order.js') }}?v=1.2.0"></script>
 {% endblock %}

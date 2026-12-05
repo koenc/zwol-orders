@@ -490,7 +490,7 @@ class SilvasoftClient:
     # 4. Nieuwe Order Aanmaken
     # --------------------------------------------------------------------------
     def create_order(self, customer_number: str, customer_name: str, order_date: str,
-                     delivery_date: str, reference: str, items: list) -> dict:
+                     delivery_date: str, reference: str, items: list, notes: str = "") -> dict:
         """
         Maakt een nieuwe order aan in Silvasoft en slaat deze direct lokaal op.
         items: [{"article_number": "12418", "quantity": 2, "name": "...", "short_name": "...", "price": 62.48}]
@@ -607,6 +607,7 @@ class SilvasoftClient:
         prefix = Config.DB_TABLE_PREFIX
         now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         order_lines_json = json.dumps(order_lines)
+        clean_notes = (notes or "").strip() or None
 
         try:
             with get_db() as db:
@@ -617,21 +618,21 @@ class SilvasoftClient:
                         SET customer_number = %s, customer_name = %s, contact_person = %s, phone = %s,
                             address_street = %s, address_unit = %s, address_postal_code = %s, address_city = %s,
                             order_date = %s, delivery_date = %s, delivery_week = %s, delivery_year = %s,
-                            status = 'Bevestigd', reference = %s, products_summary = %s, order_lines_json = %s, updated_at = %s
+                            status = 'Bevestigd', reference = %s, notes = %s, products_summary = %s, order_lines_json = %s, updated_at = %s
                         WHERE order_number = %s
                     """, (customer_number, customer_name, contact_person, phone, street, unit, postal_code, city,
-                          nl_order_date, nl_delivery_date, d_week, d_year, reference, products_summary, order_lines_json, now_str, new_order_number))
+                          nl_order_date, nl_delivery_date, d_week, d_year, reference, clean_notes, products_summary, order_lines_json, now_str, new_order_number))
                 else:
                     db.execute(f"""
                         INSERT INTO {prefix}orders (
                             order_number, customer_number, customer_name, contact_person, phone,
                             address_street, address_unit, address_postal_code, address_city,
                             order_date, delivery_date, delivery_week, delivery_year,
-                            status, reference, products_summary, order_lines_json, created_at, updated_at
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            status, reference, notes, products_summary, order_lines_json, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """, (new_order_number, customer_number, customer_name, contact_person, phone,
                           street, unit, postal_code, city, nl_order_date, nl_delivery_date, d_week, d_year,
-                          "Bevestigd", reference, products_summary, order_lines_json, now_str, now_str))
+                          "Bevestigd", reference, clean_notes, products_summary, order_lines_json, now_str, now_str))
             logger.info(f"Order #{new_order_number} direct lokaal opgeslagen in database.")
         except Exception as e:
             logger.error(f"Fout bij direct lokaal opslaan van order #{new_order_number}: {e}")
@@ -642,6 +643,7 @@ class SilvasoftClient:
             "customer_name": customer_name,
             "delivery_date": nl_delivery_date,
             "reference": reference,
+            "notes": clean_notes or "",
             "message": f"Order #{new_order_number} succesvol aangemaakt in Silvasoft!"
         }
 

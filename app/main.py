@@ -329,6 +329,7 @@ def api_create_order():
     order_date = data.get("order_date")
     delivery_date = data.get("delivery_date")
     reference = (data.get("reference") or "").strip()
+    notes = (data.get("notes") or "").strip()
     items = data.get("items") or []
 
     if not customer_name:
@@ -343,7 +344,8 @@ def api_create_order():
             order_date=order_date,
             delivery_date=delivery_date,
             reference=reference,
-            items=items
+            items=items,
+            notes=notes
         )
         return jsonify(res)
     except Exception as e:

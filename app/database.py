@@ -200,6 +200,7 @@ def init_db():
                 delivery_year INTEGER,
                 status TEXT DEFAULT 'Bevestigd',
                 reference TEXT,
+                notes TEXT,
                 products_summary TEXT,
                 order_lines_json TEXT,
                 created_at TEXT,
@@ -287,6 +288,7 @@ def init_db():
                 `delivery_year` INT NULL,
                 `status` VARCHAR(50) DEFAULT 'Bevestigd',
                 `reference` VARCHAR(255) NULL,
+                `notes` TEXT NULL,
                 `products_summary` TEXT NULL,
                 `order_lines_json` LONGTEXT NULL,
                 `created_at` DATETIME NULL,
@@ -324,6 +326,15 @@ def init_db():
                 db.execute(f"ALTER TABLE {prefix}customers ADD COLUMN group_name TEXT;")
             else:
                 db.execute(f"ALTER TABLE `{prefix}customers` ADD COLUMN `group_name` VARCHAR(100) NULL AFTER `city`;")
+        except Exception:
+            pass
+
+        # Migratie check: voeg lokale opmerkingen (notes) toe aan orders
+        try:
+            if db.is_sqlite:
+                db.execute(f"ALTER TABLE {prefix}orders ADD COLUMN notes TEXT;")
+            else:
+                db.execute(f"ALTER TABLE `{prefix}orders` ADD COLUMN `notes` TEXT NULL AFTER `reference`;")
         except Exception:
             pass
 

@@ -71,10 +71,15 @@ async function loadOrdersBoard() {
       `;
 
       orders.forEach(order => {
+        const notesText = (order.notes || "").trim();
+        const notesHtml = notesText
+          ? `<div class="order-card-notes">📝 ${escapeHtml(notesText)}</div>`
+          : "";
         html += `
           <div class="order-card" id="card-${order.order_number}" onclick="openOrderDetail('${order.order_number}')">
             <div class="order-card-customer">${escapeHtml(order.customer_name || 'Onbekende Klant')}</div>
             <div class="order-card-products">🏷️ ${escapeHtml(order.products_summary || 'Geen producten')}</div>
+            ${notesHtml}
             <div class="order-card-footer">
               <span class="date-pill">📅 ${escapeHtml(order.delivery_date_formatted || order.delivery_date)}</span>
               <span class="status-pill status-bevestigd">Bevestigd</span>
@@ -152,6 +157,20 @@ async function openOrderDetail(orderNumber) {
     // Datum & Referentie
     document.getElementById("modal-delivery-date").textContent = order.delivery_date_formatted || order.delivery_date || "-";
     document.getElementById("modal-reference").textContent = order.reference || "-";
+
+    // Opmerkingen (alleen tonen indien ingevuld)
+    const notesBox = document.getElementById("modal-notes-box");
+    const notesEl = document.getElementById("modal-notes");
+    const notesText = (order.notes || "").trim();
+    if (notesBox && notesEl) {
+      if (notesText) {
+        notesEl.textContent = notesText;
+        notesBox.style.display = "block";
+      } else {
+        notesEl.textContent = "";
+        notesBox.style.display = "none";
+      }
+    }
 
     // Artikelen tabel
     const tbody = document.getElementById("modal-items-tbody");

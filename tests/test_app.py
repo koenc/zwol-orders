@@ -218,6 +218,76 @@ class TestZwolOrdersApp(unittest.TestCase):
             with get_db() as db:
                 db.execute(f"DELETE FROM {prefix}orders WHERE order_number = 'TEST_ORDER_PERIOD'")
 
+    def test_local_order_notes_and_sync_preservation(self):
+        # 1. Create page bevat het Opmerkingen veld
+        create_page = self.client.get("/create")
+        self.assertEqual(create_page.status_code, 200)
+        self.assertIn(b'id="notes"', create_page.data)
+
+        captured_payload = {}
+
+        def fake_request(method, endpoint, params=None, json_data=None):
+            if endpoint == "addorder/":
+                captured_payload.update(json_data or {})
+                return {"OrderNumber": "TEST_ORDER_NOTES"}
+            if endpoint == "listorders/":
+                if (params or {}).get("offset", 0) == 0:
+                    return [{
+                        "OrderNumber": "TEST_ORDER_NOTES",
+                        "OrderStatus": "Bevestigd",
+                        "CustomerNumber": "TEST_1",
+                        "CustomerName": "Café Het Bruine Paard",
+                        "OrderDate": "01-12-2026",
+                        "OrderReference": "Levering 02-12-2026",
+                        "Order_Orderline": [{"ProductNumber": "TEST_ZS", "Description": "Zuipschuit", "Quantity": 2, "DeliveryDate": "02-12-2026"}],
+                        "Order_Address": []
+                    }]
+                return []
+            return []
+
+        try:
+            # 2. Aanmaken via POST /api/orders met opmerking (wordt NIET naar Silvasoft gestuurd)
+            with patch.object(silvasoft_client, "_request", side_effect=fake_request):
+                resp = self.client.post("/api/orders", json={
+                    "customer_number": "TEST_1",
+                    "customer_name": "Café Het Bruine Paard",
+                    "order_date": "2026-12-01",
+                    "delivery_date": "2026-12-02",
+                    "reference": "Levering 02-12-2026",
+                    "notes": "Afleveren bij achterdeur, vragen naar Jan.",
+                    "items": [{"article_number": "TEST_ZS", "name": "Zuipschuit", "short_name": "ZS", "quantity": 2}],
+                })
+                self.assertEqual(resp.status_code, 200)
+                data = resp.get_json()
+                self.assertTrue(data.get("success"))
+                self.assertEqual(data.get("notes"), "Afleveren bij achterdeur, vragen naar Jan.")
+                self.assertNotIn("notes", captured_payload)
+                self.assertNotIn("OrderNotes", captured_payload)
+
+            # 3. Opmerking staat zowel in Kanban bord API (/api/orders) als detail API (/api/orders/<nr>)
+            board_res = self.client.get("/api/orders").get_json()
+            found_board = None
+            for w in board_res.get("weeks", []):
+                for o in w.get("orders", []):
+                    if o.get("order_number") == "TEST_ORDER_NOTES":
+                        found_board = o
+            self.assertIsNotNone(found_board)
+            self.assertEqual(found_board.get("notes"), "Afleveren bij achterdeur, vragen naar Jan.")
+
+            detail_res = self.client.get("/api/orders/TEST_ORDER_NOTES").get_json()
+            self.assertEqual(detail_res["order"].get("notes"), "Afleveren bij achterdeur, vragen naar Jan.")
+
+            # 4. Silvasoft sync overschrijft de lokale opmerking NIET
+            with patch.object(silvasoft_client, "_request", side_effect=fake_request):
+                silvasoft_client.sync_orders()
+
+            detail_after_sync = self.client.get("/api/orders/TEST_ORDER_NOTES").get_json()
+            self.assertEqual(detail_after_sync["order"].get("notes"), "Afleveren bij achterdeur, vragen naar Jan.")
+        finally:
+            prefix = Config.DB_TABLE_PREFIX
+            with get_db() as db:
+                db.execute(f"DELETE FROM {prefix}orders WHERE order_number = 'TEST_ORDER_NOTES'")
+
     def test_scheduler_lifecycle(self):
         from app.scheduler import start_background_scheduler, stop_background_scheduler
         start_background_scheduler()
